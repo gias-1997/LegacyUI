@@ -1,5 +1,4 @@
 name: Build LegacyUI (Galaxy A70)
- 
 on:
   workflow_dispatch:
     inputs:
@@ -11,7 +10,6 @@ on:
         description: "S23 firmware PDA/CSC/MODEM (empty = newest from Samsung)"
         default: "S911BXXS9EZB6/S911BOXM9EZB6/S911BXXS9EZB6"
         required: false
- 
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -25,7 +23,6 @@ jobs:
           sudo docker image prune --all --force || true
           sudo swapoff -a || true; sudo rm -f /mnt/swapfile /swapfile || true
           df -h / /mnt
- 
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -33,22 +30,18 @@ jobs:
             libprotobuf-dev libunwind-dev libpcre2-dev libzstd-dev lld protobuf-compiler \
             webp openjdk-17-jdk liblz4-dev lz4 zip unzip cpio xxd libfuse3-dev \
             libselinux1-dev uuid-dev ninja-build cmake python3
- 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
- 
       - name: Check out LegacyUI with all submodules
         uses: actions/checkout@v4
         with:
           submodules: recursive
           fetch-depth: 1
- 
       - name: Put build output on the large /mnt disk
         run: |
           sudo mkdir -p /mnt/out && sudo chown "$USER" /mnt/out
           rm -rf out && ln -s /mnt/out out
- 
       - name: Let samfirm download a chosen firmware version
         run: |
           f=external/samfirm.js/index.ts
@@ -63,7 +56,6 @@ jobs:
           assert old in s, "samfirm source changed"
           open(p, "w").write(s.replace(old, new))
           PY
- 
       - name: Build tools, download Samsung firmware and build the ROM
         env:
           PIN_SM_A366B: ${{ github.event.inputs.a36_version }}
@@ -72,7 +64,6 @@ jobs:
           source buildenv.sh
           run_cmd make_rom
           df -h / /mnt
- 
       - name: Upload ROM zip
         uses: actions/upload-artifact@v4
         with:
@@ -80,4 +71,3 @@ jobs:
           path: out/*-sign.zip
           compression-level: 0
           if-no-files-found: error
- 
