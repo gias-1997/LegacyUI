@@ -27,7 +27,7 @@ COPY_SOURCE_FIRMWARE()
     REGION=$(echo -n "$SOURCE_FIRMWARE" | cut -d "/" -f 2)
 
 # Setup the system partition
-    if [ ! -d "$WORK_DIR/system" ]; then
+        if [ ! -d "$WORK_DIR/system" ]; then
         mkdir -p "$WORK_DIR/system"
         cp -a --preserve=all "$FW_DIR/${MODEL}_${REGION}/system" "$WORK_DIR"
         cp --preserve=all "$FW_DIR/${MODEL}_${REGION}/file_context-system" "$WORK_DIR/configs"
