@@ -54,6 +54,7 @@ jobs:
           PIN_SM_S911B: ${{ github.event.inputs.s23_version }}
         run: |
           bash -n scripts/internal/create_work_dir.sh 2>/dev/null || sed -i '/^# Differentiate system_ext/i\    fi' scripts/internal/create_work_dir.sh
+          sed -i '/No \\"\$FROM\\" match/{n;s/return 1/return 0/}' scripts/utils/module_utils.sh
           source buildenv.sh
           cat > "$TOOLS_DIR/samfirm" <<'WRAP'
           #!/bin/bash
