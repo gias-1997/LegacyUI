@@ -29,7 +29,13 @@ jobs:
           sudo apt-get install -y attr ccache clang golang-go libbrotli-dev libgtest-dev \
             libprotobuf-dev libunwind-dev libpcre2-dev libzstd-dev lld protobuf-compiler \
             webp openjdk-17-jdk liblz4-dev lz4 zip unzip cpio xxd libfuse3-dev \
-            libselinux1-dev uuid-dev ninja-build cmake python3
+            libselinux1-dev uuid-dev ninja-build cmake python3 python3-venv
+          git config --global user.name builder
+          git config --global user.email builder@example.com
+      - name: Install current Samsung firmware downloader
+        run: |
+          python3 -m venv "$HOME/sl"
+          "$HOME/sl/bin/pip" install git+https://github.com/ananjaser1211/samloader
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -42,28 +48,23 @@ jobs:
         run: |
           sudo mkdir -p /mnt/out && sudo chown "$USER" /mnt/out
           rm -rf out && ln -s /mnt/out out
-      - name: Let samfirm download a chosen firmware version
-        run: |
-          f=external/samfirm.js/index.ts
-          python3 - "$f" <<'PY'
-          import sys
-          p = sys.argv[1]; s = open(p).read()
-          old = "const { pda, csc, modem } = await getLatestVersion(region, model);"
-          new = ("const pin = process.env[`PIN_${model.replace(/-/g, '_')}`];\n"
-                 "  const { pda, csc, modem } = pin\n"
-                 "    ? (([p, c, m]) => ({ pda: p, csc: c, modem: m || '' }))(pin.split('/'))\n"
-                 "    : await getLatestVersion(region, model);")
-          assert old in s, "samfirm source changed"
-          open(p, "w").write(s.replace(old, new))
-          PY
       - name: Build tools, download Samsung firmware and build the ROM
         env:
           PIN_SM_A366B: ${{ github.event.inputs.a36_version }}
           PIN_SM_S911B: ${{ github.event.inputs.s23_version }}
         run: |
-          git config --global user.name builder
-          git config --global user.email builder@example.com
           source buildenv.sh
+          cat > "$TOOLS_DIR/samfirm" <<'WRAP'
+          #!/bin/bash
+          while getopts m:r:i: o; do case $o in m) M=$OPTARG;; r) R=$OPTARG;; i) I=$OPTARG;; esac; done
+          V=$(printenv "PIN_${M//-/_}")
+          D="$PWD/${M}_${R}"; mkdir -p "$D"
+          echo "Downloading $M $R ${V:-latest}" >&2
+          "$HOME/sl/bin/samloader" -m "$M" -r "$R" -i "${I:0:8}" download ${V:+-v "$V"} -O "$D" >&2 || exit 1
+          Z=$(find "$D" -name '*.zip' | head -1); [ -n "$Z" ] || { echo "No zip downloaded" >&2; exit 1; }
+          unzip -o "$Z" -d "$D" >&2 && rm -f "$Z"
+          WRAP
+          chmod +x "$TOOLS_DIR/samfirm"
           run_cmd make_rom
           df -h / /mnt
       - name: Upload ROM zip
