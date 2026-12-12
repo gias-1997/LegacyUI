@@ -61,6 +61,8 @@ jobs:
           PIN_SM_A366B: ${{ github.event.inputs.a36_version }}
           PIN_SM_S911B: ${{ github.event.inputs.s23_version }}
         run: |
+          git config --global user.name builder
+          git config --global user.email builder@example.com
           source buildenv.sh
           run_cmd make_rom
           df -h / /mnt
