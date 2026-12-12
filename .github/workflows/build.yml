@@ -4,11 +4,11 @@ on:
     inputs:
       a36_version:
         description: "A36 firmware PDA/CSC/MODEM (empty = newest from Samsung)"
-        default: "A366BXXS8BZC2/A366BOXM8BZC2/A366BXXS8BZC2"
+        default: ""
         required: false
       s23_version:
         description: "S23 firmware PDA/CSC/MODEM (empty = newest from Samsung)"
-        default: "S911BXXS9EZB6/S911BOXM9EZB6/S911BXXS9EZB6"
+        default: ""
         required: false
 jobs:
   build:
