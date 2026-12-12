@@ -1,0 +1,83 @@
+name: Build LegacyUI (Galaxy A70)
+ 
+on:
+  workflow_dispatch:
+    inputs:
+      a36_version:
+        description: "A36 firmware PDA/CSC/MODEM (empty = newest from Samsung)"
+        default: "A366BXXS8BZC2/A366BOXM8BZC2/A366BXXS8BZC2"
+        required: false
+      s23_version:
+        description: "S23 firmware PDA/CSC/MODEM (empty = newest from Samsung)"
+        default: "S911BXXS9EZB6/S911BOXM9EZB6/S911BXXS9EZB6"
+        required: false
+ 
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - name: Free up disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+                      /opt/hostedtoolcache /usr/local/share/boost /usr/share/swift \
+                      /opt/microsoft /opt/google /usr/local/share/powershell || true
+          sudo docker image prune --all --force || true
+          sudo swapoff -a || true; sudo rm -f /mnt/swapfile /swapfile || true
+          df -h / /mnt
+ 
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y attr ccache clang golang-go libbrotli-dev libgtest-dev \
+            libprotobuf-dev libunwind-dev libpcre2-dev libzstd-dev lld protobuf-compiler \
+            webp openjdk-17-jdk liblz4-dev lz4 zip unzip cpio xxd libfuse3-dev \
+            libselinux1-dev uuid-dev ninja-build cmake python3
+ 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+ 
+      - name: Check out LegacyUI with all submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+ 
+      - name: Put build output on the large /mnt disk
+        run: |
+          sudo mkdir -p /mnt/out && sudo chown "$USER" /mnt/out
+          rm -rf out && ln -s /mnt/out out
+ 
+      - name: Let samfirm download a chosen firmware version
+        run: |
+          f=external/samfirm.js/index.ts
+          python3 - "$f" <<'PY'
+          import sys
+          p = sys.argv[1]; s = open(p).read()
+          old = "const { pda, csc, modem } = await getLatestVersion(region, model);"
+          new = ("const pin = process.env[`PIN_${model.replace(/-/g, '_')}`];\n"
+                 "  const { pda, csc, modem } = pin\n"
+                 "    ? (([p, c, m]) => ({ pda: p, csc: c, modem: m || '' }))(pin.split('/'))\n"
+                 "    : await getLatestVersion(region, model);")
+          assert old in s, "samfirm source changed"
+          open(p, "w").write(s.replace(old, new))
+          PY
+ 
+      - name: Build tools, download Samsung firmware and build the ROM
+        env:
+          PIN_SM_A366B: ${{ github.event.inputs.a36_version }}
+          PIN_SM_S911B: ${{ github.event.inputs.s23_version }}
+        run: |
+          source buildenv.sh
+          run_cmd make_rom
+          df -h / /mnt
+ 
+      - name: Upload ROM zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: LegacyUI-a70q
+          path: out/*-sign.zip
+          compression-level: 0
+          if-no-files-found: error
+ 
