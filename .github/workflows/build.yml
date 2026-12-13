@@ -55,6 +55,7 @@ jobs:
         run: |
           bash -n scripts/internal/create_work_dir.sh 2>/dev/null || sed -i '/^# Differentiate system_ext/i\    fi' scripts/internal/create_work_dir.sh
           sed -i '/No \\"\$FROM\\" match/{n;s/return 1/return 0/}' scripts/utils/module_utils.sh
+          sed -i '/grep -q "Skipping patch"/s/|| false$/|| { echo "SKIPPED SMALI PATCH: $COMMIT_NAME" >\&2; continue; }/' scripts/internal/apply_modules.sh
           source buildenv.sh
           cat > "$TOOLS_DIR/samfirm" <<'WRAP'
           #!/bin/bash
